@@ -1,0 +1,539 @@
+# build_claude_file_mapping.ps1
+# Generates s_m_PS_EMPLOYEE_DATA_RAW_claude_FILE.xml in temp\infa_exports\
+
+$outDir  = "C:\users\sxinaganti\claud_infa\temp\infa_exports"
+$outXml  = Join-Path $outDir "s_m_PS_EMPLOYEE_DATA_RAW_claude_FILE.xml"
+
+# -------------------------------------------------------------------------
+# Column definitions: [Name, Precision]
+# These are all 69 CSV columns with flat-file string precision values
+# -------------------------------------------------------------------------
+$cols = @(
+    @("EMPLID",              50),
+    @("NAME",               500),
+    @("LAST_NAME",          100),
+    @("FIRST_NAME",         100),
+    @("MIDDLE_NAME",        100),
+    @("PREFERRED_NAME",     200),
+    @("CEH_PRF_LAST_NAME",  100),
+    @("PREF_FIRST_NAME",    100),
+    @("EMAIL_ADDR",         200),
+    @("NAME_SUFFIX",         20),
+    @("HIRE_DT",             50),
+    @("REHIRE_DT",           50),
+    @("SERVICE_DT",          50),
+    @("CMPNY_SENIORITY_DT",  50),
+    @("TERMINATION_DT",      50),
+    @("LAST_DATE_WORKED",    50),
+    @("HR_STATUS",           10),
+    @("SUPERVISOR_ID",       50),
+    @("JOBCODE",             50),
+    @("DESCR",              500),
+    @("EEO1CODE",            10),
+    @("REG_TEMP",            10),
+    @("FULL_PART_TIME",      10),
+    @("COMPANY",             50),
+    @("DEPTID",              50),
+    @("DESCR_DEPT",         500),
+    @("LOCATION",            50),
+    @("LOCATION_DESCR",     500),
+    @("ADDRESS1",           200),
+    @("ADDRESS2",           200),
+    @("ADDRESS3",           200),
+    @("CITY",               100),
+    @("STATE",               50),
+    @("COUNTY",             100),
+    @("POSTAL",              50),
+    @("COUNTRY",             50),
+    @("MANAGER_LEVEL",       10),
+    @("MANAGER_LEVEL_DESC", 100),
+    @("CEH_SUBDIVISION",    100),
+    @("CEH_SUBDIVISN_DESC", 200),
+    @("BUILDING",            50),
+    @("DESCR1",             500),
+    @("COUNTRY_CODE",        10),
+    @("LANG_CD",             10),
+    @("PER_ORG",             10),
+    @("ELIG_CONFIG1",        10),
+    @("ELIG_CONFIG6",        10),
+    @("CEH_BUS_ENTITY",      50),
+    @("BUSINESS_UNIT",       10),
+    @("DESCR2",             500),
+    @("EMPL_STATUS",         10),
+    @("JOB_INDICATOR",       10),
+    @("UNION_CD",            50),
+    @("CEH_HR_COREPILLAR",  100),
+    @("CEH_HR_CAIDIVISION", 100),
+    @("CEH_HR_CAIBRAND",    100),
+    @("CEH_HR_CAIFUNCTION", 100),
+    @("CEH_HR_CAIREPGROUP", 100),
+    @("LASTUPDDTTM",         50),
+    @("TYPE_CHECKING",       10),
+    @("EMPL_TYPE",           50),
+    @("JOB_ENTRY_DT",        50),
+    @("LOGIN",               50),
+    @("START_DATE",          50),
+    @("END_DATE",            50),
+    @("SRC_KEY",             50),
+    @("IAM_WORKERSTATUS",   100),
+    @("IAM_EMPL_STATUS",     50),
+    @("IAM_EMPL_TYPE",       50)
+)
+
+$sb = [System.Text.StringBuilder]::new(200000)
+
+function A($line) { [void]$sb.AppendLine($line) }
+function SF($num, $name, $prec) {
+    A "        <SOURCEFIELD BUSINESSNAME=`"`" DATATYPE=`"string`" DESCRIPTION=`"`" FIELDNUMBER=`"$num`" FIELDPROPERTY=`"0`" FIELDTYPE=`"ELEMITEM`" HIDDEN=`"NO`" KEYTYPE=`"NOT A KEY`" LENGTH=`"0`" LEVEL=`"0`" NAME=`"$name`" NULLABLE=`"NULL`" OCCURS=`"0`" OFFSET=`"0`" PHYSICALLENGTH=`"$prec`" PHYSICALOFFSET=`"0`" PICTURETEXT=`"`" PRECISION=`"$prec`" SCALE=`"0`" USAGE_FLAGS=`"`" />"
+}
+
+# =====================================================================
+# XML Header
+# =====================================================================
+A '<?xml version="1.0" encoding="UTF-8"?>'
+A '<!DOCTYPE POWERMART SYSTEM "powrmart.dtd">'
+A '<POWERMART CREATION_DATE="06/02/2026 00:00:00" REPOSITORY_VERSION="189.98">'
+A '<REPOSITORY NAME="RepSvcDev" VERSION="189" CODEPAGE="UTF-8" DATABASETYPE="Oracle">'
+A '<FOLDER NAME="ODIN" GROUP="" OWNER="Administrator" SHARED="NOTSHARED" DESCRIPTION="" PERMISSIONS="rwx---r--" UUID="">'
+
+# =====================================================================
+# SOURCE: PSDimensionalData_FF
+# =====================================================================
+A '    <SOURCE BUSINESSNAME="" DATABASETYPE="FLAT FILE" DBDNAME="PSDimensionalData20260601" DESCRIPTION="" NAME="PSDimensionalData_FF" OBJECTVERSION="1" OWNERNAME="" VERSIONNUMBER="1">'
+A '        <FLATFILE CODEPAGE="MS1252" CONSECDELIMITERSASONE="NO" DELIMITED="YES" DELIMITERS="," ESCAPE_CHARACTER="" KEEPESCAPECHAR="NO" LINESEQUENTIAL="NO" MULTIDELIMITERSASAND="NO" NULLCHARTYPE="ASCII" NULL_CHARACTER="*" PADBYTES="1" QUOTE_CHARACTER="DOUBLE" REPEATABLE="NO" ROWDELIMITER="0" SKIPROWS="1" STRIPTRAILINGBLANKS="YES" />'
+$i = 1
+foreach ($c in $cols) { SF $i $c[0] $c[1]; $i++ }
+A '    </SOURCE>'
+
+# =====================================================================
+# TARGET: ff_DUP_EMPLID_RECS (flat file for duplicates)
+# =====================================================================
+A '    <TARGET BUSINESSNAME="" CONSTRAINT="" DATABASETYPE="Flat File" DESCRIPTION="" NAME="ff_DUP_EMPLID_RECS" OBJECTVERSION="1" TABLEOPTIONS="" VERSIONNUMBER="3">'
+A '        <FLATFILE CODEPAGE="MS1252" CONSECDELIMITERSASONE="NO" DELIMITED="YES" DELIMITERS="|" ESCAPE_CHARACTER="" KEEPESCAPECHAR="NO" LINESEQUENTIAL="NO" MULTIDELIMITERSASAND="NO" NULLCHARTYPE="ASCII" NULL_CHARACTER="*" PADBYTES="1" QUOTE_CHARACTER="NONE" REPEATABLE="NO" ROWDELIMITER="0" SKIPROWS="0" STRIPTRAILINGBLANKS="NO"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nstring" DESCRIPTION="" FIELDNUMBER="1" KEYTYPE="NOT A KEY" NAME="EMPLID" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nstring" DESCRIPTION="" FIELDNUMBER="2" KEYTYPE="NOT A KEY" NAME="NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="500" SCALE="0"/>'
+A '        <TABLEATTRIBUTE NAME="Datetime Format" VALUE="A  19 mm/dd/yyyy hh24:mi:ss"/>'
+A '        <TABLEATTRIBUTE NAME="Thousand Separator" VALUE="None"/>'
+A '        <TABLEATTRIBUTE NAME="Decimal Separator" VALUE="."/>'
+A '        <TABLEATTRIBUTE NAME="Line Endings" VALUE="System default"/>'
+A '    </TARGET>'
+
+# =====================================================================
+# REUSABLE STORED PROCEDURES (outside the MAPPING tag)
+# =====================================================================
+A '    <TRANSFORMATION DESCRIPTION="" NAME="ODIN_INFA_SESSION_END" OBJECTVERSION="1" REUSABLE="YES" TYPE="Stored Procedure" VERSIONNUMBER="5">'
+A '        <TRANSFORMFIELD DATATYPE="double" DEFAULTVALUE="" DESCRIPTION="" NAME="SESS_BATCH_KEY" PICTURETEXT="" PORTTYPE="INPUT" PRECISION="15" SCALE="0"/>'
+A '        <TABLEATTRIBUTE NAME="Stored Procedure Name" VALUE="ODIN_INFA_SESSION_END"/>'
+A '        <TABLEATTRIBUTE NAME="Connection Information" VALUE="Variable:$DBConnection_ODINAPP_SRC"/>'
+A '        <TABLEATTRIBUTE NAME="Call Text" VALUE="ODIN_INFA_SESSION_END($$SESSION_BATCH_KEY)"/>'
+A '        <TABLEATTRIBUTE NAME="Stored Procedure Type" VALUE="Target Post Load"/>'
+A '        <TABLEATTRIBUTE NAME="Execution Order" VALUE="1"/>'
+A '        <TABLEATTRIBUTE NAME="Tracing Level" VALUE="Normal"/>'
+A '        <TABLEATTRIBUTE NAME="Subsecond Precision" VALUE="6"/>'
+A '        <TABLEATTRIBUTE NAME="Output is Repeatable" VALUE="Based On Input Order"/>'
+A '        <TABLEATTRIBUTE NAME="Output is Deterministic" VALUE="NO"/>'
+A '    </TRANSFORMATION>'
+A '    <TRANSFORMATION DESCRIPTION="" NAME="ODIN_INFA_SESSION_BEGIN" OBJECTVERSION="1" REUSABLE="YES" TYPE="Stored Procedure" VERSIONNUMBER="5">'
+A '        <TRANSFORMFIELD DATATYPE="double" DEFAULTVALUE="" DESCRIPTION="" NAME="SESS_BATCH_KEY" PICTURETEXT="" PORTTYPE="INPUT" PRECISION="15" SCALE="0"/>'
+A '        <TABLEATTRIBUTE NAME="Stored Procedure Name" VALUE="ODIN_INFA_SESSION_BEGIN"/>'
+A '        <TABLEATTRIBUTE NAME="Connection Information" VALUE="Variable:$DBConnection_ODINAPP_SRC"/>'
+A '        <TABLEATTRIBUTE NAME="Call Text" VALUE="ODIN_INFA_SESSION_BEGIN($$SESSION_BATCH_KEY)"/>'
+A '        <TABLEATTRIBUTE NAME="Stored Procedure Type" VALUE="Source Pre Load"/>'
+A '        <TABLEATTRIBUTE NAME="Execution Order" VALUE="1"/>'
+A '        <TABLEATTRIBUTE NAME="Tracing Level" VALUE="Normal"/>'
+A '        <TABLEATTRIBUTE NAME="Subsecond Precision" VALUE="6"/>'
+A '        <TABLEATTRIBUTE NAME="Output is Repeatable" VALUE="Based On Input Order"/>'
+A '        <TABLEATTRIBUTE NAME="Output is Deterministic" VALUE="NO"/>'
+A '    </TRANSFORMATION>'
+
+# =====================================================================
+# MAPPING START
+# =====================================================================
+A '    <MAPPING DESCRIPTION="" ISVALID="YES" NAME="m_PS_EMPLOYEE_DATA_RAW_claude_FILE" OBJECTVERSION="1" VERSIONNUMBER="1">'
+
+# =====================================================================
+# exp_PASSTHROUGH (Expression transformation)
+# =====================================================================
+A '        <TRANSFORMATION DESCRIPTION="" NAME="exp_PASSTHROUGH" OBJECTVERSION="1" REUSABLE="NO" TYPE="Expression" VERSIONNUMBER="1">'
+# All 69 columns as INPUT/OUTPUT
+foreach ($c in $cols) {
+    $n = $c[0]; $p = $c[1]
+    A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" EXPRESSION=`"$n`" EXPRESSIONTYPE=`"GENERAL`" NAME=`"$n`" PICTURETEXT=`"`" PORTTYPE=`"INPUT/OUTPUT`" PRECISION=`"$p`" SCALE=`"0`" />"
+}
+# Computed OUTPUT fields (literal quotes per feedback)
+A '            <TRANSFORMFIELD DATATYPE="decimal" DEFAULTVALUE="ERROR(''transformation error'')" DESCRIPTION="" EXPRESSION="$$SOURCE_BATCH_KEY" EXPRESSIONTYPE="GENERAL" NAME="BATCH_KEY" PICTURETEXT="" PORTTYPE="OUTPUT" PRECISION="19" SCALE="0" />'
+A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"ERROR('transformation error')`" DESCRIPTION=`"`" EXPRESSION=`"'PSDimensionalData_FF'`" EXPRESSIONTYPE=`"GENERAL`" NAME=`"FILE_NAME`" PICTURETEXT=`"`" PORTTYPE=`"OUTPUT`" PRECISION=`"50`" SCALE=`"0`" />"
+A '            <TRANSFORMFIELD DATATYPE="date/time" DEFAULTVALUE="ERROR(''transformation error'')" DESCRIPTION="" EXPRESSION="SESSSTARTTIME" EXPRESSIONTYPE="GENERAL" NAME="CREATED_TIMESTAMP" PICTURETEXT="" PORTTYPE="OUTPUT" PRECISION="29" SCALE="9" />'
+A '            <TRANSFORMFIELD DATATYPE="string" DEFAULTVALUE="ERROR(''transformation error'')" DESCRIPTION="" EXPRESSION="$PMSessionName" EXPRESSIONTYPE="GENERAL" NAME="CREATED_BY" PICTURETEXT="" PORTTYPE="OUTPUT" PRECISION="100" SCALE="0" />'
+A '            <TRANSFORMFIELD DATATYPE="date/time" DEFAULTVALUE="ERROR(''transformation error'')" DESCRIPTION="" EXPRESSION="SESSSTARTTIME" EXPRESSIONTYPE="GENERAL" NAME="LAST_UPDATE_TIMESTAMP" PICTURETEXT="" PORTTYPE="OUTPUT" PRECISION="29" SCALE="9" />'
+A '            <TRANSFORMFIELD DATATYPE="string" DEFAULTVALUE="ERROR(''transformation error'')" DESCRIPTION="" EXPRESSION="$PMSessionName" EXPRESSIONTYPE="GENERAL" NAME="LAST_UPDATE_BY" PICTURETEXT="" PORTTYPE="OUTPUT" PRECISION="100" SCALE="0" />'
+A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" EXPRESSION=`"DECODE(TRUE,NOT ISNULL(EMPL_TYPE), UPPER(EMPL_TYPE),ISNULL(EMPL_TYPE) AND NOT ISNULL(IAM_EMPL_TYPE) , UPPER(IAM_EMPL_TYPE),'NULL_VALUE')`" EXPRESSIONTYPE=`"GENERAL`" NAME=`"v_EMPL_TYPE`" PICTURETEXT=`"`" PORTTYPE=`"LOCAL VARIABLE`" PRECISION=`"50`" SCALE=`"0`" />"
+A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" EXPRESSION=`"IIF(v_EMPL_TYPE='NULL_VALUE' , NULL, :LKP.LKP_ODIN_XREF_COMPENSATION_TYPE_CD(v_EMPL_TYPE))`" EXPRESSIONTYPE=`"GENERAL`" NAME=`"v_COMPENSATION_TYPE_CD`" PICTURETEXT=`"`" PORTTYPE=`"LOCAL VARIABLE`" PRECISION=`"10`" SCALE=`"0`" />"
+A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"ERROR('transformation error')`" DESCRIPTION=`"`" EXPRESSION=`"v_COMPENSATION_TYPE_CD`" EXPRESSIONTYPE=`"GENERAL`" NAME=`"o_COMPENSATION_TYPE_CD`" PICTURETEXT=`"`" PORTTYPE=`"OUTPUT`" PRECISION=`"10`" SCALE=`"0`" />"
+A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"ERROR('transformation error')`" DESCRIPTION=`"`" EXPRESSION=`"DECODE (TRUE,NOT ISNULL(EMPL_STATUS), EMPL_STATUS,ISNULL(EMPL_STATUS) AND NOT ISNULL(IAM_EMPL_STATUS) AND UPPER(IAM_EMPL_STATUS)='ACTIVE', 'A',ISNULL(EMPL_STATUS) AND NOT ISNULL(IAM_EMPL_STATUS) AND UPPER(IAM_EMPL_STATUS)='DISABLED', 'T',NULL)`" EXPRESSIONTYPE=`"GENERAL`" NAME=`"o_EMPL_STATUS`" PICTURETEXT=`"`" PORTTYPE=`"OUTPUT`" PRECISION=`"10`" SCALE=`"0`" />"
+A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"ERROR('transformation error')`" DESCRIPTION=`"`" EXPRESSION=`"DECODE(TRUE,NOT ISNULL(HR_STATUS), HR_STATUS,ISNULL(HR_STATUS) AND NOT ISNULL(IAM_WORKERSTATUS) AND UPPER(IAM_WORKERSTATUS)='EMPLOYEE, ACTIVE' , 'A',ISNULL(HR_STATUS) AND NOT ISNULL(IAM_WORKERSTATUS) AND UPPER(IAM_WORKERSTATUS)='CONTRACTOR, ACTIVE' , 'A',ISNULL(HR_STATUS) AND NOT ISNULL(IAM_WORKERSTATUS) AND UPPER(IAM_WORKERSTATUS)='EMPLOYEE, TERMINATED' , 'I',ISNULL(HR_STATUS) AND NOT ISNULL(IAM_WORKERSTATUS) AND UPPER(IAM_WORKERSTATUS)='CONTRACTOR, TERMINATED' , 'I',NULL)`" EXPRESSIONTYPE=`"GENERAL`" NAME=`"o_HR_STATUS`" PICTURETEXT=`"`" PORTTYPE=`"OUTPUT`" PRECISION=`"10`" SCALE=`"0`" />"
+A '            <TABLEATTRIBUTE NAME="Tracing Level" VALUE="Normal" />'
+A '        </TRANSFORMATION>'
+
+# =====================================================================
+# SQ_PSDimensionalData_FF (Source Qualifier)
+# =====================================================================
+A '        <TRANSFORMATION DESCRIPTION="" NAME="SQ_PSDimensionalData_FF" OBJECTVERSION="1" REUSABLE="NO" TYPE="Source Qualifier" VERSIONNUMBER="1">'
+foreach ($c in $cols) {
+    $n = $c[0]; $p = $c[1]
+    A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" NAME=`"$n`" PICTURETEXT=`"`" PORTTYPE=`"INPUT/OUTPUT`" PRECISION=`"$p`" SCALE=`"0`" />"
+}
+A '            <TABLEATTRIBUTE NAME="Sql Query" VALUE="" />'
+A '            <TABLEATTRIBUTE NAME="User Defined Join" VALUE="" />'
+A '            <TABLEATTRIBUTE NAME="Source Filter" VALUE="" />'
+A '            <TABLEATTRIBUTE NAME="Number Of Sorted Ports" VALUE="0" />'
+A '            <TABLEATTRIBUTE NAME="Tracing Level" VALUE="Normal" />'
+A '            <TABLEATTRIBUTE NAME="Select Distinct" VALUE="NO" />'
+A '            <TABLEATTRIBUTE NAME="Is Partitionable" VALUE="NO" />'
+A '            <TABLEATTRIBUTE NAME="Pre SQL" VALUE="" />'
+A '            <TABLEATTRIBUTE NAME="Post SQL" VALUE="" />'
+A '            <TABLEATTRIBUTE NAME="Output is deterministic" VALUE="NO" />'
+A '            <TABLEATTRIBUTE NAME="Output is repeatable" VALUE="Never" />'
+A '        </TRANSFORMATION>'
+
+# =====================================================================
+# FLT_EMPL_TYPE (Filter transformation)
+# =====================================================================
+A '        <TRANSFORMATION DESCRIPTION="" NAME="FLT_EMPL_TYPE" OBJECTVERSION="1" REUSABLE="NO" TYPE="Filter" VERSIONNUMBER="1">'
+foreach ($c in $cols) {
+    $n = $c[0]; $p = $c[1]
+    A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" NAME=`"$n`" PICTURETEXT=`"`" PORTTYPE=`"INPUT/OUTPUT`" PRECISION=`"$p`" SCALE=`"0`" />"
+}
+A "            <TABLEATTRIBUTE NAME=`"Filter Condition`" VALUE=`"(UPPER(LTRIM(RTRIM(IAM_EMPL_TYPE))) = 'PART-TIME EMPLOYEE' OR UPPER(LTRIM(RTRIM(IAM_EMPL_TYPE))) = 'FULL-TIME EMPLOYEE') AND EMPLID LIKE '00%' AND LENGTH(EMPLID) = 8`" />"
+A '            <TABLEATTRIBUTE NAME="Tracing Level" VALUE="Normal" />'
+A '        </TRANSFORMATION>'
+
+# =====================================================================
+# lkp_ODIN_XREF_COMPENSATION_TYPE_CD (Lookup — same as reference)
+# =====================================================================
+A '        <TRANSFORMATION DESCRIPTION="" NAME="lkp_ODIN_XREF_COMPENSATION_TYPE_CD" OBJECTVERSION="1" REUSABLE="NO" TYPE="Lookup Procedure" VERSIONNUMBER="1">'
+A '            <TRANSFORMFIELD DATATYPE="nstring" DEFAULTVALUE="" DESCRIPTION="" NAME="SOURCE" PICTURETEXT="" PORTTYPE="LOOKUP" PRECISION="50" SCALE="0"/>'
+A '            <TRANSFORMFIELD DATATYPE="nstring" DEFAULTVALUE="" DESCRIPTION="" NAME="SOURCE_COLUMN" PICTURETEXT="" PORTTYPE="LOOKUP" PRECISION="50" SCALE="0"/>'
+A '            <TRANSFORMFIELD DATATYPE="nstring" DEFAULTVALUE="" DESCRIPTION="" NAME="SOURCE_VALUE" PICTURETEXT="" PORTTYPE="LOOKUP" PRECISION="100" SCALE="0"/>'
+A '            <TRANSFORMFIELD DATATYPE="nstring" DEFAULTVALUE="" DESCRIPTION="" NAME="ODIN_DIM" PICTURETEXT="" PORTTYPE="LOOKUP" PRECISION="50" SCALE="0"/>'
+A '            <TRANSFORMFIELD DATATYPE="nstring" DEFAULTVALUE="" DESCRIPTION="" NAME="ODIN_VALUE" PICTURETEXT="" PORTTYPE="LOOKUP/OUTPUT" PRECISION="100" SCALE="0"/>'
+A '            <TRANSFORMFIELD DATATYPE="date/time" DEFAULTVALUE="" DESCRIPTION="" NAME="CREATED_TIMESTAMP" PICTURETEXT="" PORTTYPE="LOOKUP" PRECISION="29" SCALE="9"/>'
+A '            <TRANSFORMFIELD DATATYPE="date/time" DEFAULTVALUE="" DESCRIPTION="" NAME="LAST_UPDATE_TIMESTAMP" PICTURETEXT="" PORTTYPE="LOOKUP" PRECISION="29" SCALE="9"/>'
+A '            <TRANSFORMFIELD DATATYPE="nstring" DEFAULTVALUE="" DESCRIPTION="" NAME="SOURCE_COLUMN2" PICTURETEXT="" PORTTYPE="LOOKUP" PRECISION="30" SCALE="0"/>'
+A '            <TRANSFORMFIELD DATATYPE="nstring" DEFAULTVALUE="" DESCRIPTION="" NAME="SOURCE_VALUE2" PICTURETEXT="" PORTTYPE="LOOKUP" PRECISION="100" SCALE="0"/>'
+A '            <TRANSFORMFIELD DATATYPE="string" DEFAULTVALUE="" DESCRIPTION="" NAME="i_EMPL_TYPE" PICTURETEXT="" PORTTYPE="INPUT" PRECISION="50" SCALE="0"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup Sql Override" VALUE=""/>'
+A '            <TABLEATTRIBUTE NAME="Lookup table name" VALUE="ODIN_XREF"/>'
+A "            <TABLEATTRIBUTE NAME=`"Lookup Source Filter`" VALUE=`"SOURCE=`$`$SRC&#xD;&#xA;AND SOURCE_COLUMN=`$`$SRC_COLUMN`"/>"
+A '            <TABLEATTRIBUTE NAME="Lookup caching enabled" VALUE="YES"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup policy on multiple match" VALUE="Use Any Value"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup condition" VALUE="SOURCE_VALUE = i_EMPL_TYPE"/>'
+A '            <TABLEATTRIBUTE NAME="Connection Information" VALUE="$Target"/>'
+A '            <TABLEATTRIBUTE NAME="Source Type" VALUE="Database"/>'
+A '            <TABLEATTRIBUTE NAME="Recache if Stale" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Tracing Level" VALUE="Normal"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup cache directory name" VALUE="$PMCacheDir"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup cache initialize" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup cache persistent" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup Data Cache Size" VALUE="Auto"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup Index Cache Size" VALUE="Auto"/>'
+A '            <TABLEATTRIBUTE NAME="Dynamic Lookup Cache" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Synchronize Dynamic Cache" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Output Old Value On Update" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Update Dynamic Cache Condition" VALUE="TRUE"/>'
+A '            <TABLEATTRIBUTE NAME="Cache File Name Prefix" VALUE=""/>'
+A '            <TABLEATTRIBUTE NAME="Re-cache from lookup source" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Insert Else Update" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Update Else Insert" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Datetime Format" VALUE=""/>'
+A '            <TABLEATTRIBUTE NAME="Thousand Separator" VALUE="None"/>'
+A '            <TABLEATTRIBUTE NAME="Decimal Separator" VALUE="."/>'
+A '            <TABLEATTRIBUTE NAME="Case Sensitive String Comparison" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Null ordering" VALUE="Null Is Highest Value"/>'
+A '            <TABLEATTRIBUTE NAME="Sorted Input" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Lookup source is static" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Pre-build lookup cache" VALUE="Auto"/>'
+A '            <TABLEATTRIBUTE NAME="Subsecond Precision" VALUE="6"/>'
+A '        </TRANSFORMATION>'
+
+# =====================================================================
+# RTR_DUPS (Router — adapted, no REC_COUNT)
+# =====================================================================
+A '        <TRANSFORMATION DESCRIPTION="" NAME="RTR_DUPS" OBJECTVERSION="1" REUSABLE="NO" TYPE="Router" VERSIONNUMBER="1">'
+A '            <GROUP DESCRIPTION="" NAME="INPUT" ORDER="1" TYPE="INPUT"/>'
+A '            <GROUP DESCRIPTION="" EXPRESSION="1 = 1" NAME="VALID_RECORDS" ORDER="2" TYPE="OUTPUT"/>'
+A '            <GROUP DESCRIPTION="Path for the data when none of the group conditions are satisfied." NAME="DEFAULT1" ORDER="4" TYPE="OUTPUT/DEFAULT"/>'
+A '            <GROUP DESCRIPTION="" EXPRESSION="1 = 0" NAME="DUPLICATE_RECORDS" ORDER="3" TYPE="OUTPUT"/>'
+# INPUT group
+foreach ($c in $cols) {
+    $n = $c[0]; $p = $c[1]
+    A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" GROUP=`"INPUT`" NAME=`"$n`" PICTURETEXT=`"`" PORTTYPE=`"INPUT`" PRECISION=`"$p`" SCALE=`"0`" />"
+}
+# VALID_RECORDS group (suffix "1")
+foreach ($c in $cols) {
+    $n = $c[0]; $p = $c[1]
+    A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" GROUP=`"VALID_RECORDS`" NAME=`"${n}1`" PICTURETEXT=`"`" PORTTYPE=`"OUTPUT`" PRECISION=`"$p`" REF_FIELD=`"$n`" SCALE=`"0`" />"
+}
+# DUPLICATE_RECORDS group (suffix "3")
+foreach ($c in $cols) {
+    $n = $c[0]; $p = $c[1]
+    A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" GROUP=`"DUPLICATE_RECORDS`" NAME=`"${n}3`" PICTURETEXT=`"`" PORTTYPE=`"OUTPUT`" PRECISION=`"$p`" REF_FIELD=`"$n`" SCALE=`"0`" />"
+}
+# DEFAULT1 group (suffix "2")
+foreach ($c in $cols) {
+    $n = $c[0]; $p = $c[1]
+    A "            <TRANSFORMFIELD DATATYPE=`"string`" DEFAULTVALUE=`"`" DESCRIPTION=`"`" GROUP=`"DEFAULT1`" NAME=`"${n}2`" PICTURETEXT=`"`" PORTTYPE=`"OUTPUT`" PRECISION=`"$p`" REF_FIELD=`"$n`" SCALE=`"0`" />"
+}
+A '            <TABLEATTRIBUTE NAME="Tracing Level" VALUE="Normal" />'
+A '        </TRANSFORMATION>'
+
+# =====================================================================
+# SRTTRANS (Sorter — EMPLID and NAME only, no REC_COUNT)
+# =====================================================================
+A '        <TRANSFORMATION DESCRIPTION="" NAME="SRTTRANS" OBJECTVERSION="1" REUSABLE="NO" TYPE="Sorter" VERSIONNUMBER="1">'
+A '            <TRANSFORMFIELD DATATYPE="string" DEFAULTVALUE="" DESCRIPTION="" ISSORTKEY="YES" NAME="EMPLID" PICTURETEXT="" PORTTYPE="INPUT/OUTPUT" PRECISION="50" SCALE="0" SORTDIRECTION="ASCENDING"/>'
+A '            <TRANSFORMFIELD DATATYPE="string" DEFAULTVALUE="" DESCRIPTION="" ISSORTKEY="YES" NAME="NAME" PICTURETEXT="" PORTTYPE="INPUT/OUTPUT" PRECISION="500" SCALE="0" SORTDIRECTION="ASCENDING"/>'
+A '            <TABLEATTRIBUTE NAME="Sorter Cache Size" VALUE="Auto"/>'
+A '            <TABLEATTRIBUTE NAME="Case Sensitive" VALUE="YES"/>'
+A '            <TABLEATTRIBUTE NAME="Work Directory" VALUE="$PMTempDir"/>'
+A '            <TABLEATTRIBUTE NAME="Distinct" VALUE="YES"/>'
+A '            <TABLEATTRIBUTE NAME="Tracing Level" VALUE="Normal"/>'
+A '            <TABLEATTRIBUTE NAME="Null Treated Low" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Merge Only" VALUE="NO"/>'
+A '            <TABLEATTRIBUTE NAME="Partitioning" VALUE="Order records for individual partitions"/>'
+A '            <TABLEATTRIBUTE NAME="Transformation Scope" VALUE="All Input"/>'
+A '        </TRANSFORMATION>'
+
+# =====================================================================
+# INSTANCES
+# =====================================================================
+A '        <INSTANCE DBDNAME="PSDimensionalData20260601" DESCRIPTION="" NAME="PSDimensionalData_FF" TRANSFORMATION_NAME="PSDimensionalData_FF" TRANSFORMATION_TYPE="Source Definition" TYPE="SOURCE" />'
+A '        <INSTANCE DESCRIPTION="" NAME="Shortcut_to_ODIN_PS_EMPLOYEE_DATA_RAW" TRANSFORMATION_NAME="Shortcut_to_ODIN_PS_EMPLOYEE_DATA_RAW" TRANSFORMATION_TYPE="Target Definition" TYPE="TARGET" />'
+A '        <INSTANCE DESCRIPTION="" NAME="ff_DUP_EMPLID_RECS" TRANSFORMATION_NAME="ff_DUP_EMPLID_RECS" TRANSFORMATION_TYPE="Target Definition" TYPE="TARGET" />'
+A '        <INSTANCE DESCRIPTION="" NAME="exp_PASSTHROUGH" REUSABLE="NO" TRANSFORMATION_NAME="exp_PASSTHROUGH" TRANSFORMATION_TYPE="Expression" TYPE="TRANSFORMATION" />'
+A '        <INSTANCE DESCRIPTION="" NAME="SQ_PSDimensionalData_FF" REUSABLE="NO" TRANSFORMATION_NAME="SQ_PSDimensionalData_FF" TRANSFORMATION_TYPE="Source Qualifier" TYPE="TRANSFORMATION">'
+A '            <ASSOCIATED_SOURCE_INSTANCE NAME="PSDimensionalData_FF" />'
+A '        </INSTANCE>'
+A '        <INSTANCE DESCRIPTION="" NAME="FLT_EMPL_TYPE" REUSABLE="NO" TRANSFORMATION_NAME="FLT_EMPL_TYPE" TRANSFORMATION_TYPE="Filter" TYPE="TRANSFORMATION" />'
+A '        <INSTANCE DESCRIPTION="" NAME="lkp_ODIN_XREF_COMPENSATION_TYPE_CD" REUSABLE="NO" TRANSFORMATION_NAME="lkp_ODIN_XREF_COMPENSATION_TYPE_CD" TRANSFORMATION_TYPE="Lookup Procedure" TYPE="TRANSFORMATION" />'
+A '        <INSTANCE DESCRIPTION="" NAME="RTR_DUPS" REUSABLE="NO" TRANSFORMATION_NAME="RTR_DUPS" TRANSFORMATION_TYPE="Router" TYPE="TRANSFORMATION" />'
+A '        <INSTANCE DESCRIPTION="" NAME="SRTTRANS" REUSABLE="NO" TRANSFORMATION_NAME="SRTTRANS" TRANSFORMATION_TYPE="Sorter" TYPE="TRANSFORMATION" />'
+A '        <INSTANCE DESCRIPTION="" NAME="ODIN_INFA_SESSION_BEGIN" REUSABLE="YES" TRANSFORMATION_NAME="ODIN_INFA_SESSION_BEGIN" TRANSFORMATION_TYPE="Stored Procedure" TYPE="TRANSFORMATION" />'
+A '        <INSTANCE DESCRIPTION="" NAME="ODIN_INFA_SESSION_END" REUSABLE="YES" TRANSFORMATION_NAME="ODIN_INFA_SESSION_END" TRANSFORMATION_TYPE="Stored Procedure" TYPE="TRANSFORMATION" />'
+
+# =====================================================================
+# CONNECTORS
+# =====================================================================
+
+# PSDimensionalData_FF -> SQ_PSDimensionalData_FF
+foreach ($c in $cols) {
+    $n = $c[0]
+    A "        <CONNECTOR FROMFIELD=`"$n`" FROMINSTANCE=`"PSDimensionalData_FF`" FROMINSTANCETYPE=`"Source Definition`" TOFIELD=`"$n`" TOINSTANCE=`"SQ_PSDimensionalData_FF`" TOINSTANCETYPE=`"Source Qualifier`" />"
+}
+
+# SQ_PSDimensionalData_FF -> FLT_EMPL_TYPE
+foreach ($c in $cols) {
+    $n = $c[0]
+    A "        <CONNECTOR FROMFIELD=`"$n`" FROMINSTANCE=`"SQ_PSDimensionalData_FF`" FROMINSTANCETYPE=`"Source Qualifier`" TOFIELD=`"$n`" TOINSTANCE=`"FLT_EMPL_TYPE`" TOINSTANCETYPE=`"Filter`" />"
+}
+
+# FLT_EMPL_TYPE -> RTR_DUPS
+foreach ($c in $cols) {
+    $n = $c[0]
+    A "        <CONNECTOR FROMFIELD=`"$n`" FROMINSTANCE=`"FLT_EMPL_TYPE`" FROMINSTANCETYPE=`"Filter`" TOFIELD=`"$n`" TOINSTANCE=`"RTR_DUPS`" TOINSTANCETYPE=`"Router`" />"
+}
+
+# RTR_DUPS VALID_RECORDS -> exp_PASSTHROUGH (LOCATION_DESCR1 maps to DESCR_LOCATION)
+foreach ($c in $cols) {
+    $n  = $c[0]
+    $to = if ($n -eq "LOCATION_DESCR") { "DESCR_LOCATION" } else { $n }
+    A "        <CONNECTOR FROMFIELD=`"${n}1`" FROMINSTANCE=`"RTR_DUPS`" FROMINSTANCETYPE=`"Router`" TOFIELD=`"$to`" TOINSTANCE=`"exp_PASSTHROUGH`" TOINSTANCETYPE=`"Expression`" />"
+}
+
+# RTR_DUPS DUPLICATE_RECORDS -> SRTTRANS (only EMPLID and NAME)
+A '        <CONNECTOR FROMFIELD="EMPLID3" FROMINSTANCE="RTR_DUPS" FROMINSTANCETYPE="Router" TOFIELD="EMPLID" TOINSTANCE="SRTTRANS" TOINSTANCETYPE="Sorter" />'
+A '        <CONNECTOR FROMFIELD="NAME3" FROMINSTANCE="RTR_DUPS" FROMINSTANCETYPE="Router" TOFIELD="NAME" TOINSTANCE="SRTTRANS" TOINSTANCETYPE="Sorter" />'
+
+# SRTTRANS -> ff_DUP_EMPLID_RECS
+A '        <CONNECTOR FROMFIELD="EMPLID" FROMINSTANCE="SRTTRANS" FROMINSTANCETYPE="Sorter" TOFIELD="EMPLID" TOINSTANCE="ff_DUP_EMPLID_RECS" TOINSTANCETYPE="Target Definition" />'
+A '        <CONNECTOR FROMFIELD="NAME" FROMINSTANCE="SRTTRANS" FROMINSTANCETYPE="Sorter" TOFIELD="NAME" TOINSTANCE="ff_DUP_EMPLID_RECS" TOINSTANCETYPE="Target Definition" />'
+
+# exp_PASSTHROUGH -> Shortcut_to_ODIN_PS_EMPLOYEE_DATA_RAW
+# (same connectors as reference XML, only fields that exist in the Oracle target)
+$tgt = "Shortcut_to_ODIN_PS_EMPLOYEE_DATA_RAW"
+$tgtType = "Target Definition"
+$expType = "Expression"
+
+$expToTgt = @(
+    @("NAME",              "NAME"),
+    @("CREATED_BY",        "CREATED_BY"),
+    @("EMPLID",            "EMPLID"),
+    @("LAST_UPDATE_TIMESTAMP","LAST_UPDATE_TIMESTAMP"),
+    @("LAST_NAME",         "LAST_NAME"),
+    @("FIRST_NAME",        "FIRST_NAME"),
+    @("MIDDLE_NAME",       "MIDDLE_NAME"),
+    @("PREFERRED_NAME",    "PREFERRED_NAME"),
+    @("CEH_PRF_LAST_NAME", "CEH_PRF_LAST_NAME"),
+    @("PREF_FIRST_NAME",   "PREF_FIRST_NAME"),
+    @("EMAIL_ADDR",        "EMAIL_ADDR"),
+    @("NAME_SUFFIX",       "NAME_SUFFIX"),
+    @("CMPNY_SENIORITY_DT","CMPNY_SENIORITY_DT"),
+    @("HIRE_DT",           "HIRE_DT"),
+    @("REHIRE_DT",         "REHIRE_DT"),
+    @("SERVICE_DT",        "SERVICE_DT"),
+    @("TERMINATION_DT",    "TERMINATION_DT"),
+    @("LAST_DATE_WORKED",  "LAST_DATE_WORKED"),
+    @("SUPERVISOR_ID",     "SUPERVISOR_ID"),
+    @("JOBCODE",           "JOBCODE"),
+    @("DESCR",             "DESCR"),
+    @("REG_TEMP",          "REG_TEMP"),
+    @("FULL_PART_TIME",    "FULL_PART_TIME"),
+    @("COMPANY",           "COMPANY"),
+    @("DEPTID",            "DEPTID"),
+    @("DESCR_DEPT",        "DESCR_DEPT"),
+    @("LOCATION",          "LOCATION"),
+    @("DESCR_LOCATION",    "DESCR_LOCATION"),
+    @("ADDRESS1",          "ADDRESS1"),
+    @("ADDRESS2",          "ADDRESS2"),
+    @("CITY",              "CITY"),
+    @("STATE",             "STATE"),
+    @("COUNTY",            "COUNTY"),
+    @("POSTAL",            "POSTAL"),
+    @("COUNTRY",           "COUNTRY"),
+    @("MANAGER_LEVEL",     "MANAGER_LEVEL"),
+    @("MANAGER_LEVEL_DESC","MANAGER_LEVEL_DESC"),
+    @("o_COMPENSATION_TYPE_CD","COMPENSATION_TYPE_CD"),
+    @("o_EMPL_STATUS",     "EMPL_STATUS"),
+    @("o_HR_STATUS",       "HR_STATUS"),
+    @("PER_ORG",           "PER_ORG"),
+    @("CEH_SUBDIVISION",   "CEH_SUBDIVISION"),
+    @("CEH_SUBDIVISN_DESC","CEH_SUBDIVISN_DESC"),
+    @("COUNTRY_CODE",      "COUNTRY_CODE"),
+    @("ELIG_CONFIG1",      "ELIG_CONFIG1"),
+    @("ELIG_CONFIG6",      "ELIG_CONFIG6"),
+    @("CEH_BUS_ENTITY",    "CEH_BUS_ENTITY"),
+    @("LAST_UPDATE_BY",    "LAST_UPDATE_BY"),
+    @("CEH_HR_CAIDIVISION","CEH_HR_CAIDIVISION"),
+    @("CEH_HR_CAIBRAND",   "CEH_HR_CAIBRAND"),
+    @("CEH_HR_CAIFUNCTION","CEH_HR_CAIFUNCTION"),
+    @("CEH_HR_CAIREPGROUP","CEH_HR_CAIREPGROUP"),
+    @("LASTUPDDTTM",       "SRC_LASTUPDDTTM"),
+    @("TYPE_CHECKING",     "TYPE_CHECKING"),
+    @("JOB_ENTRY_DT",      "JOB_ENTRY_DATE"),
+    @("BUSINESS_UNIT",     "BUSINESS_UNIT"),
+    @("LOGIN",             "LOGIN"),
+    @("UNION_CD",          "UNION_CD"),
+    @("CEH_HR_COREPILLAR", "CEH_HR_COREPILLAR"),
+    @("BATCH_KEY",         "BATCH_KEY"),
+    @("FILE_NAME",         "FILE_NAME"),
+    @("CREATED_TIMESTAMP", "CREATED_TIMESTAMP")
+)
+foreach ($pair in $expToTgt) {
+    A "        <CONNECTOR FROMFIELD=`"$($pair[0])`" FROMINSTANCE=`"exp_PASSTHROUGH`" FROMINSTANCETYPE=`"$expType`" TOFIELD=`"$($pair[1])`" TOINSTANCE=`"$tgt`" TOINSTANCETYPE=`"$tgtType`" />"
+}
+
+# =====================================================================
+# TARGET LOAD ORDER
+# =====================================================================
+A '        <TARGETLOADORDER ORDER="1" TARGETINSTANCE="Shortcut_to_ODIN_PS_EMPLOYEE_DATA_RAW" />'
+A '        <TARGETLOADORDER ORDER="1" TARGETINSTANCE="ff_DUP_EMPLID_RECS" />'
+
+# =====================================================================
+# MAPPING VARIABLES
+# =====================================================================
+A '        <MAPPINGVARIABLE DATATYPE="decimal" DEFAULTVALUE="" DESCRIPTION="" ISEXPRESSIONVARIABLE="NO" ISPARAM="YES" NAME="$$SOURCE_BATCH_KEY" PRECISION="19" SCALE="0" USERDEFINED="YES" />'
+A '        <MAPPINGVARIABLE DATATYPE="decimal" DEFAULTVALUE="" DESCRIPTION="" ISEXPRESSIONVARIABLE="NO" ISPARAM="YES" NAME="$$SESSION_BATCH_KEY" PRECISION="19" SCALE="0" USERDEFINED="YES" />'
+A '        <MAPPINGVARIABLE DATATYPE="string" DEFAULTVALUE="" DESCRIPTION="" ISEXPRESSIONVARIABLE="NO" ISPARAM="YES" NAME="$$SQ_HINT" PRECISION="1000" SCALE="0" USERDEFINED="YES" />'
+A '        <MAPPINGVARIABLE DATATYPE="string" DEFAULTVALUE="" DESCRIPTION="" ISEXPRESSIONVARIABLE="NO" ISPARAM="YES" NAME="$$WHERE_CLAUSE001" PRECISION="1000" SCALE="0" USERDEFINED="YES" />'
+A '        <MAPPINGVARIABLE DATATYPE="string" DEFAULTVALUE="" DESCRIPTION="" ISEXPRESSIONVARIABLE="NO" ISPARAM="YES" NAME="$$WHERE_CLAUSE002" PRECISION="1000" SCALE="0" USERDEFINED="YES" />'
+A '        <MAPPINGVARIABLE DATATYPE="string" DEFAULTVALUE="" DESCRIPTION="" ISEXPRESSIONVARIABLE="NO" ISPARAM="YES" NAME="$$WHERE_CLAUSE003" PRECISION="1000" SCALE="0" USERDEFINED="YES" />'
+A "        <MAPPINGVARIABLE DATATYPE=`"string`" DEFAULTVALUE=`"'WD'`" DESCRIPTION=`"`" ISEXPRESSIONVARIABLE=`"NO`" ISPARAM=`"YES`" NAME=`"`$`$SRC`" PRECISION=`"100`" SCALE=`"0`" USERDEFINED=`"YES`" />"
+A "        <MAPPINGVARIABLE DATATYPE=`"string`" DEFAULTVALUE=`"'COMPENSATION_TYPE_CD'`" DESCRIPTION=`"`" ISEXPRESSIONVARIABLE=`"NO`" ISPARAM=`"YES`" NAME=`"`$`$SRC_COLUMN`" PRECISION=`"100`" SCALE=`"0`" USERDEFINED=`"YES`" />"
+A '        <ERPINFO />'
+A '    </MAPPING>'
+
+# =====================================================================
+# SHORTCUT to ODIN_PS_EMPLOYEE_DATA_RAW target
+# =====================================================================
+A '    <SHORTCUT COMMENTS="" FOLDERNAME="SC_Dev_Short_Cut_Objects" NAME="Shortcut_to_ODIN_PS_EMPLOYEE_DATA_RAW" OBJECTSUBTYPE="Target Definition" OBJECTTYPE="TARGET" REFERENCETYPE="LOCAL" REFOBJECTNAME="ODIN_PS_EMPLOYEE_DATA_RAW" REPOSITORYNAME="RepSvcDev" VERSIONNUMBER="2" />'
+A '</FOLDER>'
+
+# =====================================================================
+# SC_Dev_Short_Cut_Objects FOLDER — TARGET definition
+# =====================================================================
+A '<FOLDER NAME="SC_Dev_Short_Cut_Objects" GROUP="" OWNER="Administrator" SHARED="SHARED" DESCRIPTION="" PERMISSIONS="rwx---rwx" UUID="">'
+A '    <TARGET BUSINESSNAME="" CONSTRAINT="" DATABASETYPE="Oracle" DESCRIPTION="" NAME="ODIN_PS_EMPLOYEE_DATA_RAW" OBJECTVERSION="1" TABLEOPTIONS="" VERSIONNUMBER="8">'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="number(p,s)" DESCRIPTION="" FIELDNUMBER="1" KEYTYPE="NOT A KEY" NAME="BATCH_KEY" NULLABLE="NULL" PICTURETEXT="" PRECISION="19" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="2" KEYTYPE="NOT A KEY" NAME="EMPLID" NULLABLE="NULL" PICTURETEXT="" PRECISION="8" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="3" KEYTYPE="NOT A KEY" NAME="NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="100" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="4" KEYTYPE="NOT A KEY" NAME="LAST_NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="5" KEYTYPE="NOT A KEY" NAME="FIRST_NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="6" KEYTYPE="NOT A KEY" NAME="MIDDLE_NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="7" KEYTYPE="NOT A KEY" NAME="PREFERRED_NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="100" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="8" KEYTYPE="NOT A KEY" NAME="CEH_PRF_LAST_NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="9" KEYTYPE="NOT A KEY" NAME="PREF_FIRST_NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="10" KEYTYPE="NOT A KEY" NAME="EMAIL_ADDR" NULLABLE="NULL" PICTURETEXT="" PRECISION="100" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="11" KEYTYPE="NOT A KEY" NAME="NAME_SUFFIX" NULLABLE="NULL" PICTURETEXT="" PRECISION="5" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="date" DESCRIPTION="" FIELDNUMBER="12" KEYTYPE="NOT A KEY" NAME="HIRE_DT" NULLABLE="NULL" PICTURETEXT="" PRECISION="19" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="date" DESCRIPTION="" FIELDNUMBER="13" KEYTYPE="NOT A KEY" NAME="REHIRE_DT" NULLABLE="NULL" PICTURETEXT="" PRECISION="19" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="date" DESCRIPTION="" FIELDNUMBER="14" KEYTYPE="NOT A KEY" NAME="SERVICE_DT" NULLABLE="NULL" PICTURETEXT="" PRECISION="19" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="date" DESCRIPTION="" FIELDNUMBER="15" KEYTYPE="NOT A KEY" NAME="CMPNY_SENIORITY_DT" NULLABLE="NULL" PICTURETEXT="" PRECISION="19" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="date" DESCRIPTION="" FIELDNUMBER="16" KEYTYPE="NOT A KEY" NAME="TERMINATION_DT" NULLABLE="NULL" PICTURETEXT="" PRECISION="19" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="date" DESCRIPTION="" FIELDNUMBER="17" KEYTYPE="NOT A KEY" NAME="LAST_DATE_WORKED" NULLABLE="NULL" PICTURETEXT="" PRECISION="19" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nchar" DESCRIPTION="" FIELDNUMBER="18" KEYTYPE="NOT A KEY" NAME="HR_STATUS" NULLABLE="NULL" PICTURETEXT="" PRECISION="1" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="19" KEYTYPE="NOT A KEY" NAME="SUPERVISOR_ID" NULLABLE="NULL" PICTURETEXT="" PRECISION="8" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="20" KEYTYPE="NOT A KEY" NAME="JOBCODE" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="21" KEYTYPE="NOT A KEY" NAME="DESCR" NULLABLE="NULL" PICTURETEXT="" PRECISION="500" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nchar" DESCRIPTION="" FIELDNUMBER="22" KEYTYPE="NOT A KEY" NAME="REG_TEMP" NULLABLE="NULL" PICTURETEXT="" PRECISION="1" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nchar" DESCRIPTION="" FIELDNUMBER="23" KEYTYPE="NOT A KEY" NAME="FULL_PART_TIME" NULLABLE="NULL" PICTURETEXT="" PRECISION="1" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="24" KEYTYPE="NOT A KEY" NAME="COMPANY" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="25" KEYTYPE="NOT A KEY" NAME="DEPTID" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="26" KEYTYPE="NOT A KEY" NAME="DESCR_DEPT" NULLABLE="NULL" PICTURETEXT="" PRECISION="500" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="27" KEYTYPE="NOT A KEY" NAME="LOCATION" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="28" KEYTYPE="NOT A KEY" NAME="DESCR_LOCATION" NULLABLE="NULL" PICTURETEXT="" PRECISION="500" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="29" KEYTYPE="NOT A KEY" NAME="ADDRESS1" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="30" KEYTYPE="NOT A KEY" NAME="ADDRESS2" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="31" KEYTYPE="NOT A KEY" NAME="CITY" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="32" KEYTYPE="NOT A KEY" NAME="STATE" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="33" KEYTYPE="NOT A KEY" NAME="COUNTY" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="34" KEYTYPE="NOT A KEY" NAME="POSTAL" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="35" KEYTYPE="NOT A KEY" NAME="COUNTRY" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="36" KEYTYPE="NOT A KEY" NAME="MANAGER_LEVEL" NULLABLE="NULL" PICTURETEXT="" PRECISION="2" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="37" KEYTYPE="NOT A KEY" NAME="MANAGER_LEVEL_DESC" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="38" KEYTYPE="NOT A KEY" NAME="CEH_SUBDIVISION" NULLABLE="NULL" PICTURETEXT="" PRECISION="10" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="39" KEYTYPE="NOT A KEY" NAME="CEH_SUBDIVISN_DESC" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="40" KEYTYPE="NOT A KEY" NAME="COUNTRY_CODE" NULLABLE="NULL" PICTURETEXT="" PRECISION="10" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="41" KEYTYPE="NOT A KEY" NAME="PER_ORG" NULLABLE="NULL" PICTURETEXT="" PRECISION="10" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="42" KEYTYPE="NOT A KEY" NAME="ELIG_CONFIG1" NULLABLE="NULL" PICTURETEXT="" PRECISION="10" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="43" KEYTYPE="NOT A KEY" NAME="ELIG_CONFIG6" NULLABLE="NULL" PICTURETEXT="" PRECISION="10" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="44" KEYTYPE="NOT A KEY" NAME="CEH_BUS_ENTITY" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="45" KEYTYPE="NOT A KEY" NAME="BUSINESS_UNIT" NULLABLE="NULL" PICTURETEXT="" PRECISION="10" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="46" KEYTYPE="NOT A KEY" NAME="EMPL_STATUS" NULLABLE="NULL" PICTURETEXT="" PRECISION="2" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="47" KEYTYPE="NOT A KEY" NAME="UNION_CD" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="48" KEYTYPE="NOT A KEY" NAME="CEH_HR_COREPILLAR" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="49" KEYTYPE="NOT A KEY" NAME="CEH_HR_CAIDIVISION" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="50" KEYTYPE="NOT A KEY" NAME="CEH_HR_CAIBRAND" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="51" KEYTYPE="NOT A KEY" NAME="CEH_HR_CAIFUNCTION" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="52" KEYTYPE="NOT A KEY" NAME="CEH_HR_CAIREPGROUP" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="timestamp" DESCRIPTION="" FIELDNUMBER="53" KEYTYPE="NOT A KEY" NAME="SRC_LASTUPDDTTM" NULLABLE="NULL" PICTURETEXT="" PRECISION="26" SCALE="6"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nchar" DESCRIPTION="" FIELDNUMBER="54" KEYTYPE="NOT A KEY" NAME="TYPE_CHECKING" NULLABLE="NULL" PICTURETEXT="" PRECISION="1" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="55" KEYTYPE="NOT A KEY" NAME="FILE_NAME" NULLABLE="NULL" PICTURETEXT="" PRECISION="255" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="timestamp" DESCRIPTION="" FIELDNUMBER="56" KEYTYPE="NOT A KEY" NAME="CREATED_TIMESTAMP" NULLABLE="NULL" PICTURETEXT="" PRECISION="26" SCALE="6"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="57" KEYTYPE="NOT A KEY" NAME="CREATED_BY" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="timestamp" DESCRIPTION="" FIELDNUMBER="58" KEYTYPE="NOT A KEY" NAME="LAST_UPDATE_TIMESTAMP" NULLABLE="NULL" PICTURETEXT="" PRECISION="26" SCALE="6"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="59" KEYTYPE="NOT A KEY" NAME="LAST_UPDATE_BY" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nchar" DESCRIPTION="" FIELDNUMBER="60" KEYTYPE="NOT A KEY" NAME="COMPENSATION_TYPE_CD" NULLABLE="NULL" PICTURETEXT="" PRECISION="1" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="date" DESCRIPTION="" FIELDNUMBER="61" KEYTYPE="NOT A KEY" NAME="JOB_ENTRY_DATE" NULLABLE="NULL" PICTURETEXT="" PRECISION="19" SCALE="0"/>'
+A '        <TARGETFIELD BUSINESSNAME="" DATATYPE="nvarchar2" DESCRIPTION="" FIELDNUMBER="62" KEYTYPE="NOT A KEY" NAME="LOGIN" NULLABLE="NULL" PICTURETEXT="" PRECISION="50" SCALE="0"/>'
+A '    </TARGET>'
+A '</FOLDER>'
+A '</REPOSITORY>'
+A '</POWERMART>'
+
+# Write the file (UTF-8 without BOM)
+$xmlText = $sb.ToString()
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+[System.IO.File]::WriteAllText($outXml, $xmlText, $utf8NoBom)
+
+Write-Host "XML written to: $outXml"
+Write-Host "Lines: $($xmlText.Split([char]10).Count)"

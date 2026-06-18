@@ -1,0 +1,23 @@
+# Credentials — never commit
+.env
+
+# Generated output
+temp/
+*.log
+
+# Excel lock files
+~$*.xlsx
+
+# Personal notes and scratch files
+commands.txt
+NOTES.md
+
+# Data files
+*.csv
+
+# Claude local config
+.claude/
+
+# OS
+Thumbs.db
+desktop.ini
